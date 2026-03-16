@@ -1,0 +1,69 @@
+function doPost(e) {
+try {
+var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("Sheet1");
+var data = JSON.parse(e.postData.contents);
+
+// Duplicate Check
+var lastRow = sheet.getLastRow();
+if (lastRow > 1) {
+var existingInvoices = sheet.getRange(2, 2, lastRow - 1, 1).getValues().flat();
+if (existingInvoices.indexOf(data.invoice) !== -1) {
+return ContentService.createTextOutput("Already Saved").setMimeType(ContentService.MimeType.TEXT);
+}
+}
+
+var items = data.items;
+items.forEach(function(item, index) {
+var isLast = (index === items.length - 1);
+
+// Screenshot ke Columns ke hisaab se 100% Matching Sequence:
+sheet.appendRow([
+data.date, // A: Date
+data.invoice, // B: Invoice
+data.customer, // C: Customer
+"'" + data.phone, // D: Phone
+data.custGst || "N/A", // E: custgst
+item.product, // G: Product Name
+item.netQty, // H: NetQty
+item.pcs, // I: PCS
+item.box, // J: Box
+item.amount, // K: Amount (Individual Item Total)
+isLast ? data.subtotal : "", // L: Subtotal (Sirf last row mein)
+isLast ? data.cgst : "", // M: CGST (Sirf last row mein)
+isLast ? data.sgst : "", // N: SGST (Sirf last row mein)
+isLast ? data.total : "" // O: Total (Sirf last row mein)
+]);
+});
+
+return ContentService.createTextOutput("Success").setMimeType(ContentService.MimeType.TEXT);
+} catch(err) {
+return ContentService.createTextOutput("Error: " + err).setMimeType(ContentService.MimeType.TEXT);
+}
+}
+
+// Baki ka doGet() function wahi rakhein jo pehle tha.
+
+// Invoice No Generator (BAYEAR01 format)
+function doGet() {
+var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("Sheet1");
+var lastRow = sheet.getLastRow();
+var year = new Date().getFullYear();
+var nextNum = 1;
+
+if (lastRow > 1) {
+var invData = sheet.getRange(2, 2, lastRow - 1, 1).getValues().flat();
+var yearStr = "BA" + year;
+var filtered = invData.filter(function(id) { return id.toString().startsWith(yearStr); });
+
+if (filtered.length > 0) {
+var nums = filtered.map(function(id) {
+var numPart = id.toString().substring(6);
+return parseInt(numPart) || 0;
+});
+nextNum = Math.max.apply(null, nums) + 1;
+}
+}
+
+var formattedNum = nextNum < 10 ? "0" + nextNum : nextNum;
+return ContentService.createTextOutput("BA" + year + formattedNum).setMimeType(ContentService.MimeType.TEXT);
+}

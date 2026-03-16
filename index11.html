@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Shree Balaji Professional Invoice</title>
+    <style>
+        :root { --gold-grad: linear-gradient(to bottom, #c4442b 0%, #F7EF8A 50%, #ce5128 100%); }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Arial, sans-serif; }
+        
+        body { background: #111; display: flex; flex-direction: column; align-items: center; padding-bottom: 50px; }
+
+        /* Admin Controls */
+        #admin-controls { background: #1a1a1a; color: white; padding: 25px; width: 210mm; margin: 20px auto; border-radius: 12px; border: 1px solid #333; }
+        .input-row { display: flex; gap: 10px; margin-bottom: 12px; }
+        input { flex: 1; padding: 12px; border-radius: 6px; border: 1px solid #444; background: #222; color: white; font-size: 15px; }
+        .prod-entry { display: flex; gap: 10px; margin-bottom: 10px; background: #262626; padding: 10px; border-radius: 8px; align-items: center; }
+        .btn { cursor: pointer; border: none; font-weight: bold; border-radius: 6px; padding: 12px 20px; transition: 0.3s; }
+        .btn-add { background: #4CAF50; color: white; margin-bottom: 15px; width: 100%; }
+        .btn-print { background: #ff6a6a; color: white; flex: 1; height: 55px; font-size: 18px; }
+        .btn-wa { background: #25D366; color: white; flex: 1; height: 55px; font-size: 18px; }
+
+        /* --- INVOICE CANVAS --- */
+        .invoice {
+            width: 210mm; min-height: 297mm; padding: 45px; color: rgb(0, 0, 0); display: none;
+            background: linear-gradient(rgba(0,0,0,0.1), rgba(0,0,0,0.1)), url("./yrr.png") no-repeat center center;
+            background-size: cover; background-position: center; position: relative;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
+
+        .header { display: flex; justify-content: space-between; }
+        .title-main { 
+            font-size: 70px; font-weight: 900; line-height: 1;
+            background: var(--gold-grad); -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            filter: drop-shadow(2px 2px 2px rgba(0,0,0,0.4)); font-family: 'Times New Roman', serif;
+        }
+        .title-sub { letter-spacing: 15px; font-size: 18px; font-weight: 800; color: #8B0000; display: flex; align-items: center; gap: 15px; }
+        .title-sub span { width: 60px; height: 2px; background: #ff6a6a; }
+        
+        .dot-line { border-bottom: 1px dotted rgba(255,255,255,0.5); margin: 15px 0; }
+
+        .meta { display: flex; gap: 40px; margin-top: 20px; font-weight: 600; font-size: 14px; }
+        .badge { background: #ff5a5a; padding: 5px 15px; border-radius: 6px; color: white; }
+        .datebox { background: white; color: black; padding: 5px 15px; border-radius: 4px; }
+
+        /* Customer Section */
+        .customer { margin-top: 25px; }
+        .customer h2 { font-size: 32px; font-weight: 800; text-transform: uppercase; margin-bottom: 5px; }
+        .customer-details-row { display: flex; align-items: center; gap: 25px; font-size: 15px; opacity: 0.95; }
+        .customer-details-row span { display: flex; align-items: center; gap: 8px; }
+
+        /* Table Styling */
+        .table-wrapper { margin-top: 35px; }
+        table { width: 100%; border-collapse: separate; border-spacing: 0; }
+        thead th { background: #ead4d4; color: #6d0000; padding: 15px; font-size: 13px; font-weight: 800; text-transform: uppercase; }
+        thead th:first-child { border-radius: 12px 0 0 12px; }
+        thead th:last-child { border-radius: 0 12px 12px 0; }
+        tbody td { padding: 15px; text-align: center; border-bottom: 1px solid rgba(255,255,255,0.1); font-size: 15px; }
+
+        /* Summary Box with Taxes */
+        .summary-container { display: flex; justify-content: flex-end; margin-top: 40px; }
+        .summary-box { width: 340px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.15); padding: 25px; border-radius: 15px; }
+        .summary-box p { display: flex; justify-content: space-between; padding: 6px 0; font-size: 14px; border-bottom: 1px dotted rgba(255,255,255,0.1); }
+        .total-highlight { background: linear-gradient(90deg, #ff4d4d, #b30000); padding: 18px; border-radius: 10px; margin-top: 15px; font-size: 26px; font-weight: 900; display: flex; justify-content: space-between; }
+
+        .thank-you { margin-top: 50px; font-family: cursive; font-size: 38px; opacity: 0.9; }
+
+        @media print {
+            @page { size: A4; margin: 0; }
+            #admin-controls { display: none !important; }
+            body { background: white !important; }
+            .invoice { display: block !important; position: fixed; top: 0; left: 0; width: 210mm; height: 297mm; margin: 0; }
+        }
+
+
+
+        /* --- RESPONSIVE BILLING PANEL --- */
+#admin-controls { 
+    background: #1a1a1a; 
+    color: white; 
+    padding: 20px; 
+    width: 95%; /* Mobile par full width ke liye */
+    max-width: 210mm; /* Desktop par limit rakhne ke liye */
+    margin: 20px auto; 
+    border-radius: 12px; 
+    border: 1px solid #333; 
+}
+
+.input-row { 
+    display: flex; 
+    flex-wrap: wrap; /* Items niche shift hone ke liye */
+    gap: 10px; 
+    margin-bottom: 12px; 
+}
+
+.input-row input { 
+    flex: 1 1 200px; /* Minimum 200px width, fir stack ho jayega */
+    padding: 12px; 
+    border-radius: 6px; 
+    border: 1px solid #444; 
+    background: #222; 
+    color: white; 
+    font-size: 15px; 
+    width: 100%;
+}
+
+.prod-entry { 
+    display: flex; 
+    flex-wrap: wrap; 
+    gap: 10px; 
+    margin-bottom: 10px; 
+    background: #262626; 
+    padding: 10px; 
+    border-radius: 8px; 
+    align-items: center; 
+}
+
+.prod-entry input { 
+    flex: 1 1 150px; 
+}
+
+.button-group {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.btn-print, .btn-wa {
+    flex: 1 1 150px; /* Mobile par stack hone mein help karega */
+}
+
+/* Mobile Screens ke liye specifically */
+@media (max-width: 600px) {
+    #admin-controls {
+        padding: 15px;
+    }
+    
+    .title-main {
+        font-size: 40px; /* Mobile par invoice title thoda chota */
+    }
+    
+    .btn {
+        width: 100%; /* Sare buttons full width */
+        margin-bottom: 5px;
+    }
+}
+    </style>
+</head>
+<body>
+
+<div id="admin-controls">
+    <h2 style="margin-bottom:15px; color:#ff6a6a;">Billing Panel</h2>
+    <div class="input-row">
+        <input type="text" id="custName" placeholder="Customer Name">
+        <input type="text" id="custPhone" placeholder="Mobile Number">
+        <input type="text" id="custGst" placeholder="Customer GSTIN">
+    </div>
+    <div id="productInputs"></div>
+    <button class="btn btn-add" onclick="addProductRow()">+ Add New Product</button>
+    <div style="display:flex; gap:12px;">
+        <button class="btn btn-print" onclick="handlePrint()">PRINT & SAVE NOW</button>
+        <button class="btn btn-wa" onclick="handleWhatsApp()">SHARE ON WHATSAPP</button>
+    </div>
+</div>
+
+<datalist id="inventoryList">
+    <option value="Shampoo ">
+    <option value="Detergent Powder">
+    <option value="Edible Oil">
+    <option value="Biscuits Pack">
+</datalist>
+
+<div class="invoice" id="invoice">
+    <div class="header">
+        <div>
+            <div style="letter-spacing:12px; font-size:22px; font-weight:700; color:#8B0000;">SHREE</div>
+            <div class="title-main">BALAJI</div>
+            <div class="title-sub">AGENCIES <span></span></div>
+            <p style="margin-top:15px; font-size:12px; font-weight:bold;">GSTIN : 33XXXXXX12345Z</p>
+        </div>
+        <div style="text-align:right; font-size:14px; opacity: 0.9;">
+            <p>📍 123 Market Road, Chennai</p>
+            <p>📞 +91 98765 43210</p>
+            <p>📧 kapsesahil12@gmail.com</p>
+        </div>
+    </div>
+
+    <div class="meta">
+        <div>INVOICE NO : <span class="badge" id="disInv"></span></div>
+        <div>DATE : <span class="datebox" id="disDate"></span></div>
+    </div>
+
+    <div class="dot-line"></div>
+    <div class="customer">
+        <p style="font-size:12px; opacity:0.8;">BILLED TO:</p>
+        <h2 id="disName"></h2>
+        <div class="customer-details-row">
+            <span id="disPhone"></span> 
+            <span id="disGst"></span> 
+        </div>
+    </div>
+    <div class="dot-line"></div>
+
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr><th>S.NO</th><th>PRODUCT</th><th>NET QTY</th><th>PCS</th><th>BOX</th><th>AMOUNT</th></tr>
+            </thead>
+            <tbody id="invoiceTableBody"></tbody>
+        </table>
+    </div>
+
+    <div class="summary-container">
+        <div class="summary-box">
+            <p>SUBTOTAL <span id="subtotal"></span></p>
+            <p>CGST (2.5%) <span id="cgst"></span></p>
+            <p>SGST (2.5%) <span id="sgst"></span></p>
+            <div class="total-highlight">TOTAL <span id="total"></span></div>
+        </div>
+    </div>
+
+    <div class="thank-you">Thank You <span style="font-size:14px; font-family:sans-serif;">FOR YOUR BUSINESS!</span></div>
+</div>
+<script>
+// --- CONFIGURATION ---
+// 1. Apna naya Deployment URL yahan paste karein
+const scriptURL = "https://script.google.com/macros/s/AKfycbwEyTAarKHI2aSRKoVVGpVVQ1uUiFpQgGiPURz0uvpgM0RZm5z7EFgqzqug2aeb1il5/exec"; 
+
+const productsData = {
+    "Shampoo ": { net: "10 Ltr", pcs: 120, rate: 10 },
+    "Detergent Powder": { net: "25 Kg", pcs: 250, rate: 60 },
+    "Edible Oil": { net: "15 Ltr", pcs: 180, rate: 80 },
+    "Biscuits Pack": { net: "30 Box", pcs: 300, rate: 40 }
+};
+
+let isSaved = false; 
+let currentInvoiceNo = "FETCHING..."; 
+
+// Page load par naya Invoice No fetch karna
+window.onload = async () => {
+    try {
+        const resp = await fetch(scriptURL);
+        currentInvoiceNo = await resp.text();
+        document.getElementById('disInv').innerText = currentInvoiceNo;
+    } catch (e) {
+        console.error("Error:", e);
+        currentInvoiceNo = "BA" + new Date().getFullYear() + "01";
+        document.getElementById('disInv').innerText = currentInvoiceNo;
+    }
+};
+
+function addProductRow() {
+    const div = document.createElement('div');
+    div.className = 'prod-entry';
+    div.innerHTML = `
+        <input list="inventoryList" class="p-name" placeholder="Search Product...">
+        <input type="number" class="p-box" placeholder="Quantity (Boxes)">
+        <button onclick="this.parentElement.remove()" style="background:none; color:#ff4444; border:none; cursor:pointer; font-size:20px;">✕</button>
+    `;
+    document.getElementById('productInputs').appendChild(div);
+}
+
+function fastPrepare() {
+    const dateStr = new Date().toLocaleDateString('en-GB');
+    const custName = document.getElementById('custName').value.toUpperCase() || "WALK-IN CUSTOMER";
+    const custPhone = document.getElementById('custPhone').value || "N/A";
+    const custGst = document.getElementById('custGst').value || "N/A";
+
+    document.getElementById('disInv').innerText = currentInvoiceNo;
+    document.getElementById('disDate').innerText = dateStr;
+    document.getElementById('disName').innerText = custName;
+    document.getElementById('disPhone').innerHTML = `📞 ${custPhone}`;
+    document.getElementById('disGst').innerHTML = `GSTIN: ${custGst}`;
+
+    const tbody = document.getElementById('invoiceTableBody');
+    tbody.innerHTML = ""; 
+    let subValue = 0; 
+    let items = [];
+
+    document.querySelectorAll('.prod-entry').forEach((row, i) => {
+        let name = row.querySelector('.p-name').value;
+        let boxCount = parseFloat(row.querySelector('.p-box').value) || 0;
+        
+        if(productsData[name] && boxCount > 0) {
+            let p = productsData[name];
+            let amt = boxCount * p.rate; 
+            subValue += amt;
+            
+            tbody.innerHTML += `
+                <tr>
+                    <td>${i+1}</td>
+                    <td style="text-align:left">${name}</td>
+                    <td>${p.net}</td>
+                    <td>${p.pcs}</td>
+                    <td>${boxCount}</td>
+                    <td>₹${amt.toFixed(2)}</td>
+                </tr>`;
+                
+            items.push({ 
+                product: name, 
+                netQty: p.net, 
+                pcs: p.pcs, 
+                box: boxCount, 
+                amount: amt 
+            });
+        }
+    });
+
+    let taxAmount = subValue * 0.025; 
+    let finalTotal = Math.round(subValue + (taxAmount * 2));
+
+    // UI update
+    document.getElementById('subtotal').innerText = "₹" + subValue.toFixed(2);
+    document.getElementById('cgst').innerText = "₹" + taxAmount.toFixed(2);
+    document.getElementById('sgst').innerText = "₹" + taxAmount.toFixed(2);
+    document.getElementById('total').innerText = "₹" + finalTotal;
+    
+    // Return data with all values for AppScript
+    return { 
+        invoice: currentInvoiceNo, 
+        date: dateStr,
+        customer: custName,
+        phone: custPhone,
+        custGst: custGst,
+        subtotal: subValue.toFixed(2),
+        cgst: taxAmount.toFixed(2),
+        sgst: taxAmount.toFixed(2),
+        total: finalTotal.toString(),
+        items: items 
+    };
+}
+
+async function saveData(data) {
+    if (isSaved) return; 
+
+    try {
+        await fetch(scriptURL, {
+            method: "POST",
+            mode: "no-cors", 
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(data)
+        });
+        isSaved = true; 
+        console.log("Data Sent Successfully");
+    } catch (e) {
+        console.error("Save Error:", e);
+    }
+}
+
+// async function handlePrint() {
+//     const data = fastPrepare();
+//     if(data.items.length === 0) return alert("Pehle products select karein!");
+    
+//     document.getElementById('invoice').style.display = "block";
+//     await saveData(data);
+
+//     setTimeout(() => { 
+//         window.print(); 
+//     }, 300);
+// }
+
+async function handlePrint() {
+    const data = fastPrepare();
+    if(data.items.length === 0) return alert("Pehle products select karein!");
+    
+    // 1. Filename set karein (Customer Name + Date)
+    const originalTitle = document.title; // Purana title save karein
+    const fileName = `${data.customer}_${data.date.replace(/\//g, '-')}`; 
+    document.title = fileName; // Title badal dein (Yehi PDF ka naam banega)
+
+    document.getElementById('invoice').style.display = "block";
+    
+    // 2. Data save karein sheet mein
+    await saveData(data);
+
+    // 3. Print dialog kholein
+    setTimeout(() => { 
+        window.print(); 
+        
+        // 4. Print ke baad title wapas normal kar dein (Optional)
+        document.title = originalTitle;
+    }, 300);
+}
+
+
+
+
+
+
+
+async function handleWhatsApp() {
+    const phone = document.getElementById('custPhone').value;
+    if(!phone) return alert("WhatsApp number dalein!");
+    
+    const data = fastPrepare();
+    if(data.items.length === 0) return alert("Invoice empty hai!");
+
+    await saveData(data);
+
+    const msg = `*SHREE BALAJI AGENCIES*%0AInvoice: ${data.invoice}%0ACustomer: ${data.customer}%0ATotal: ₹${data.total}`;
+    window.open(`https://wa.me/91${phone}?text=${msg}`);
+}
+
+for(let i=0; i<3; i++) addProductRow();
+</script>
+</body>
+</html>
